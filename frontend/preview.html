@@ -1,0 +1,198 @@
+﻿<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toodo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./src/index.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="text/babel">
+      const { useEffect, useMemo, useState } = React;
+      const API_URL = "http://localhost:5000/api/todos";
+      async function api(path = "", options = {}) {
+        const res = await fetch(API_URL + path, { headers: { "Content-Type": "application/json" }, ...options });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Erreur API");
+        return data;
+      }
+      const fetchTodos = () => api();
+      const createTodo = (title) => api("", { method: "POST", body: JSON.stringify({ title }) });
+      const updateTodo = (id, updates) => api("/" + id, { method: "PUT", body: JSON.stringify(updates) });
+      const deleteTodoApi = (id) => api("/" + id, { method: "DELETE" });
+      function formatDate(value) { return new Date(value).toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }); }
+      function getSavedUser() { try { const raw = localStorage.getItem("toodo_user"); return raw ? JSON.parse(raw) : null; } catch { return null; } }
+
+      function WelcomePage({ onStart }) {
+        return (
+          <div className="welcome-screen">
+            <div className="welcome-overlay" />
+            <div className="welcome-content">
+              <p className="welcome-kicker">Ton espace, simplement.</p>
+              <h1 className="welcome-title">Bienvenue sur Toodo</h1>
+              <p className="welcome-text">Une petite application claire pour organiser tes tâches, une idée à la fois.</p>
+              <button className="btn btn-primary btn-hero" type="button" onClick={onStart}>Commencer</button>
+            </div>
+            <p className="welcome-credit">Organise ta journée avec calme.</p>
+          </div>
+        );
+      }
+
+      function AuthPage({ onAuthSuccess, onBack }) {
+        const [mode, setMode] = useState("login");
+        const [name, setName] = useState("");
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+        const [error, setError] = useState("");
+
+        function switchMode(nextMode) { setMode(nextMode); setError(""); }
+        function handleSubmit(e) {
+          e.preventDefault(); setError("");
+          if (!email.trim() || !password.trim()) { setError("Merci de remplir l'email et le mot de passe."); return; }
+          if (mode === "register" && !name.trim()) { setError("Merci d'indiquer ton nom pour créer un compte."); return; }
+          if (password.trim().length < 4) { setError("Le mot de passe doit contenir au moins 4 caractères."); return; }
+          const user = { name: name.trim() || email.split("@")[0], email: email.trim() };
+          localStorage.setItem("toodo_user", JSON.stringify(user));
+          onAuthSuccess(user);
+        }
+
+        return (
+          <div className="auth-screen">
+            <div className={`auth-shell ${mode}`}>
+              <div className="auth-visual">
+                <div className="auth-visual-inner">
+                  <p className="auth-visual-kicker">Toodo</p>
+                  <h2 className="auth-visual-title">Un endroit calme pour tes idées.</h2>
+                  <p className="auth-visual-text">Organise tes journées, garde l'essentiel en tête et avance pas à pas.</p>
+                </div>
+                <div className="auth-diagonal" aria-hidden="true" />
+              </div>
+              <div className="auth-panel">
+                <button className="link-back" type="button" onClick={onBack}>← Retour</button>
+                <div className="auth-panel-head">
+                  <p className="kicker">Espace personnel</p>
+                  <h1 className="auth-title">{mode === "login" ? "Connexion" : "Créer un compte"}</h1>
+                  <p className="auth-subtitle">{mode === "login" ? "Content de te revoir. Connecte-toi pour retrouver tes tâches." : "Quelques infos suffisent pour commencer."}</p>
+                </div>
+                <div className="auth-switch">
+                  <button type="button" className={`auth-switch-btn ${mode === "login" ? "active" : ""}`} onClick={() => switchMode("login")}>Connexion</button>
+                  <button type="button" className={`auth-switch-btn ${mode === "register" ? "active" : ""}`} onClick={() => switchMode("register")}>Inscription</button>
+                  <span className={`auth-switch-indicator ${mode === "register" ? "right" : ""}`} aria-hidden="true" />
+                </div>
+                <div className={`auth-form-wrap ${mode}`} key={mode}>
+                  <form className="auth-form" onSubmit={handleSubmit}>
+                    {mode === "register" && (
+                      <label className="field auth-field slide-field">
+                        <span className="field-label">Nom</span>
+                        <input className="input" type="text" placeholder="Ton nom" value={name} onChange={(e) => setName(e.target.value)} />
+                      </label>
+                    )}
+                    <label className="field auth-field">
+                      <span className="field-label">Email</span>
+                      <input className="input" type="email" placeholder="exemple@mail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    </label>
+                    <label className="field auth-field">
+                      <span className="field-label">Mot de passe</span>
+                      <input className="input" type="password" placeholder="Ton mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </label>
+                    {error && <p className="auth-error">{error}</p>}
+                    <button className="btn btn-primary auth-submit" type="submit">{mode === "login" ? "Se connecter" : "Créer mon compte"}</button>
+                  </form>
+                  <p className="auth-hint">
+                    {mode === "login" ? (<>Pas de compte ? <button type="button" className="inline-link" onClick={() => switchMode("register")}>Inscris-toi</button></>) : (<>Déjà un compte ? <button type="button" className="inline-link" onClick={() => switchMode("login")}>Connecte-toi</button></>)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      function TodosPage({ userName, onLogout }) {
+        const [todos, setTodos] = useState([]);
+        const [title, setTitle] = useState("");
+        const [loading, setLoading] = useState(true);
+        const [error, setError] = useState("");
+        const [filter, setFilter] = useState("all");
+        const [editingId, setEditingId] = useState(null);
+        const [editingTitle, setEditingTitle] = useState("");
+        useEffect(() => { (async () => { try { setLoading(true); setTodos(await fetchTodos()); setError(""); } catch (err) { setError("Impossible de contacter le backend. Vérifie que le serveur est lancé."); } finally { setLoading(false); } })(); }, []);
+        const filteredTodos = useMemo(() => { if (filter === "active") return todos.filter(t => !t.completed); if (filter === "done") return todos.filter(t => t.completed); return todos; }, [todos, filter]);
+        const remaining = todos.filter(t => !t.completed).length;
+        async function handleAdd(e) { e.preventDefault(); if (!title.trim()) return; try { const n = await createTodo(title); setTodos(p => [n, ...p]); setTitle(""); setError(""); } catch (err) { setError(err.message); } }
+        async function handleToggle(todo) { try { const u = await updateTodo(todo._id, { completed: !todo.completed }); setTodos(p => p.map(t => t._id===todo._id?u:t)); } catch (err) { setError(err.message); } }
+        async function handleDelete(id) { try { await deleteTodoApi(id); setTodos(p => p.filter(t => t._id!==id)); } catch (err) { setError(err.message); } }
+        function startEdit(todo) { setEditingId(todo._id); setEditingTitle(todo.title); }
+        async function saveEdit(id) { if (!editingTitle.trim()) return; try { const u = await updateTodo(id, { title: editingTitle }); setTodos(p => p.map(t => t._id===id?u:t)); setEditingId(null); setEditingTitle(""); } catch (err) { setError(err.message); } }
+
+        return (
+          <div className="app app-todos">
+            <main className="page">
+              <div className="hero" aria-hidden="true"><div className="hero-overlay"><p className="hero-tag">Mon espace du jour</p></div></div>
+              <header className="header header-row">
+                <div>
+                  <p className="kicker">Liste de tâches</p>
+                  <h1>Toodo</h1>
+                  <p className="subtitle">{userName ? `Bonjour ${userName}, ` : ""}note ce que tu dois faire, puis coche au fur et à mesure.</p>
+                </div>
+                <button className="btn btn-ghost" type="button" onClick={onLogout}>Déconnexion</button>
+              </header>
+              <form className="add-form" onSubmit={handleAdd}>
+                <label className="field"><span className="field-label">Nouvelle tâche</span><input className="input" type="text" placeholder="Ex : appeler le médecin" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+                <button className="btn btn-primary" type="submit">Ajouter</button>
+              </form>
+              {error && <div className="error-banner">{error}</div>}
+              <div className="toolbar">
+                <div className="filters" aria-label="Filtres">
+                  <button className={`chip ${filter === "all" ? "active" : ""}`} onClick={() => setFilter("all")} type="button">Toutes</button>
+                  <button className={`chip ${filter === "active" ? "active" : ""}`} onClick={() => setFilter("active")} type="button">À faire</button>
+                  <button className={`chip ${filter === "done" ? "active" : ""}`} onClick={() => setFilter("done")} type="button">Terminées</button>
+                </div>
+                <span className="counter">{remaining} restante{remaining > 1 ? "s" : ""} / {todos.length}</span>
+              </div>
+              <section className="list" aria-label="Tâches">
+                {loading ? <p className="empty">Chargement...</p> : filteredTodos.length === 0 ? (
+                  <div className="empty"><p className="empty-title">Rien à afficher.</p><p className="empty-text">Ajoute une tâche avec le champ ci-dessus.</p></div>
+                ) : filteredTodos.map((todo) => (
+                  <article key={todo._id} className={`todo-item ${todo.completed ? "done" : ""}`}>
+                    <label className="check-wrap"><input type="checkbox" checked={todo.completed} onChange={() => handleToggle(todo)} /><span className="checkmark" aria-hidden="true" /></label>
+                    <div className="todo-content">
+                      {editingId === todo._id ? (
+                        <input className="edit-input" value={editingTitle} onChange={(e) => setEditingTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveEdit(todo._id); if (e.key === "Escape") setEditingId(null); }} autoFocus />
+                      ) : (<><p className="todo-title">{todo.title}</p><p className="todo-meta">Ajoutée le {formatDate(todo.createdAt)}</p></>)}
+                    </div>
+                    <div className="todo-actions">
+                      {editingId === todo._id ? <button className="text-btn" onClick={() => saveEdit(todo._id)} type="button">Enregistrer</button> : <button className="text-btn" onClick={() => startEdit(todo)} type="button">Modifier</button>}
+                      <button className="text-btn danger" onClick={() => handleDelete(todo._id)} type="button">Supprimer</button>
+                    </div>
+                  </article>
+                ))}
+              </section>
+              <footer className="footer"><p>Toodo — petit projet React / Node / MongoDB</p></footer>
+            </main>
+          </div>
+        );
+      }
+
+      function App() {
+        const savedUser = getSavedUser();
+        const [page, setPage] = useState(savedUser ? "todos" : "welcome");
+        const [user, setUser] = useState(savedUser);
+        function handleAuthSuccess(userData) { setUser(userData); setPage("todos"); }
+        function handleLogout() { localStorage.removeItem("toodo_user"); setUser(null); setPage("welcome"); }
+        if (page === "welcome") return <WelcomePage onStart={() => setPage("auth")} />;
+        if (page === "auth") return <AuthPage onAuthSuccess={handleAuthSuccess} onBack={() => setPage("welcome")} />;
+        return <TodosPage userName={user?.name} onLogout={handleLogout} />;
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
